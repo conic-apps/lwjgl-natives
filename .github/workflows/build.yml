@@ -18,7 +18,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ant build-essential openjdk-8-jdk libx11-dev libxext-dev libxcursor-dev \
-            libxrandr-dev libxxf86vm-dev libgl1-mesa-dev libopenal-dev
+            libxrandr-dev libxxf86vm-dev libxt-dev libgl1-mesa-dev libopenal-dev
       - name: Build LWJGL 2 (linux-arm64)
         run: |
           export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-arm64
@@ -43,12 +43,12 @@ jobs:
             arm32v7/ubuntu:22.04 \
             sh -eu -c '
               export DEBIAN_FRONTEND=noninteractive
-              mkdir -p /usr/share/binfmts
               apt-get update
+              apt-get install -y --no-install-recommends openjdk-8-jdk
               apt-get install -y --no-install-recommends \
-                ca-certificates git openjdk-8-jdk ant build-essential \
+                ca-certificates git ant build-essential \
                 libx11-dev libxext-dev libxcursor-dev libxrandr-dev \
-                libxxf86vm-dev libgl1-mesa-dev libopenal-dev
+                libxxf86vm-dev libxt-dev libgl1-mesa-dev libopenal-dev
               export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-armhf
               export PATH="$JAVA_HOME/bin:$PATH"
               sh scripts/build-lwjgl2.sh linux-arm32 dist/maven
