@@ -33,16 +33,20 @@ OUT_MAVEN="$(cd "$OUT_MAVEN" && pwd)"
 
 NCPU="$(sysctl -n hw.ncpu 2>/dev/null || echo 2)"
 
-# Build standalone libjemalloc.so with `je_` prefix (matching LWJGL's jemalloc binding).
+# Build standalone libjemalloc.so at the exact commit LWJGL 3.3.6 binds against
+# (provides C23 `je_free_sized`), with dynamic TLS and no lazy-lock `dlsym` hook
+# so it loads cleanly via dlopen() inside a running JVM on FreeBSD.
+JEMALLOC_COMMIT="5afff2e44e8d31ef1e9eb01d6b1327fe111835ed"
 JEMALLOC_SO="$WORK/libjemalloc.so"
 if [ ! -f "$JEMALLOC_SO" ]; then
     if [ ! -d "$WORK/jemalloc" ]; then
-        git clone --depth 1 --branch 5.3.0 https://github.com/jemalloc/jemalloc.git "$WORK/jemalloc"
+        git clone https://github.com/jemalloc/jemalloc.git "$WORK/jemalloc"
+        (cd "$WORK/jemalloc" && git checkout "$JEMALLOC_COMMIT")
     fi
     (
         cd "$WORK/jemalloc"
         autoconf
-        ./configure --with-jemalloc-prefix=je_ --disable-initial-exec-tls --disable-stats --disable-prof --disable-doc
+        ./configure --with-jemalloc-prefix=je_ --disable-initial-exec-tls --disable-lazy-lock --disable-cxx --disable-stats --disable-prof --disable-doc
         gmake -j"$NCPU" build_lib_shared
         cp lib/libjemalloc.so.2 "$JEMALLOC_SO"
         strip "$JEMALLOC_SO"
