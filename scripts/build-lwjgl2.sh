@@ -66,7 +66,10 @@ cd "$WORK/src"
 # Patch LWJGL 2 Ant build scripts for ARM JDK library paths and modern linkers.
 case "$TARGET" in
     linux-arm64)
-        sed -i.bak 's|lib/amd64|lib/aarch64|g' platform_build/linux_ant/build.xml
+        sed -i.bak \
+            -e 's|lib/amd64|lib/aarch64|g' \
+            -e 's|arg2="x86_64"|arg2="aarch64"|g' \
+            platform_build/linux_ant/build.xml
         ;;
     linux-arm32)
         sed -i.bak 's|lib/i386|lib/arm|g' platform_build/linux_ant/build.xml

@@ -43,9 +43,10 @@ jobs:
             arm32v7/ubuntu:22.04 \
             sh -eu -c '
               export DEBIAN_FRONTEND=noninteractive
+              mkdir -p /usr/share/binfmts
               apt-get update
               apt-get install -y --no-install-recommends \
-                ca-certificates git ant build-essential openjdk-8-jdk \
+                ca-certificates git openjdk-8-jdk ant build-essential \
                 libx11-dev libxext-dev libxcursor-dev libxrandr-dev \
                 libxxf86vm-dev libgl1-mesa-dev libopenal-dev
               export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-armhf
@@ -81,6 +82,15 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
+      - name: Generate LWJGL 3 C sources on native Linux host
+        env:
+          LWJGL3_VERSION: ${{ inputs.lwjgl3_version || '3.3.6' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ant openjdk-17-jdk
+          export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-arm64
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sh scripts/prepare-lwjgl3-sources.sh
       - name: Build LWJGL 2 & LWJGL 3 on FreeBSD 14.2 arm64
         uses: vmactions/freebsd-vm@v1
         env:
@@ -91,13 +101,13 @@ jobs:
           envs: LWJGL3_VERSION
           mem: 8G
           prepare: |
-            pkg install -y git apache-ant openjdk8 openjdk17 gmake autoconf cmake pkgconf \
+            pkg install -y git apache-ant openjdk8 gmake autoconf pkgconf \
               libffi libX11 libXext libXcursor libXrandr libXxf86vm mesa-libs openal-soft glfw freetype2
           run: |
-            JAVA_HOME=/usr/local/openjdk8 PATH="/usr/local/openjdk8/bin:$PATH" \
-              sh scripts/build-lwjgl2.sh freebsd-arm64 dist/maven
-            JAVA_HOME=/usr/local/openjdk17 JAVA8_HOME=/usr/local/openjdk8 PATH="/usr/local/openjdk17/bin:$PATH" \
-              sh scripts/build-lwjgl3-freebsd-arm64.sh dist/maven
+            export JAVA_HOME=/usr/local/openjdk8
+            export PATH="$JAVA_HOME/bin:$PATH"
+            sh scripts/build-lwjgl2.sh freebsd-arm64 dist/maven
+            sh scripts/build-lwjgl3-freebsd-arm64.sh dist/maven
       - uses: actions/upload-artifact@v4
         with:
           name: maven-freebsd-arm64
