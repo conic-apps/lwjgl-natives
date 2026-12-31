@@ -107,7 +107,7 @@ jobs:
           done
           python3 scripts/generate-index.py \
             publish/maven \
-            "${{ vars.NATIVES_REPO_BASE_URL || 'https://repo.conicmc.app/maven/' }}" \
+            "${{ vars.NATIVES_REPO_BASE_URL || 'https://maven.conicmc.app/' }}" \
             publish/natives-index.json
       - name: Upload to Cloudflare R2 (non-GitHub distribution)
         if: secrets.R2_ACCESS_KEY_ID != ''
@@ -116,7 +116,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
         run: |
-          aws s3 sync publish/maven "s3://${{ vars.R2_BUCKET }}/maven" \
+          aws s3 sync publish/maven "s3://${{ vars.R2_BUCKET }}/" \
             --endpoint-url "${{ secrets.R2_ENDPOINT }}"
           aws s3 cp publish/natives-index.json "s3://${{ vars.R2_BUCKET }}/natives-index.json" \
             --endpoint-url "${{ secrets.R2_ENDPOINT }}" \

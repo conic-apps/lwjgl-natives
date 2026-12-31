@@ -1,0 +1,19 @@
+{
+  "name": "conic-maven-repo",
+  "main": "index.js",
+  "compatibility_date": "2026-08-10",
+  "account_id": "6743ccf72ff709e5db0476269bfc6ba4",
+  "routes": [
+    {
+      "pattern": "maven.conicmc.app",
+      "zone_name": "conicmc.app",
+      "custom_domain": true
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "REPO",
+      "bucket_name": "conic-lwjgl-natives"
+    }
+  ]
+}

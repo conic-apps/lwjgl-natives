@@ -5,8 +5,8 @@ Mojang or Maven Central:
 
 | Library | Targets | Distribution |
 | --- | --- | --- |
-| **LWJGL 2** (`2.9.4-nightly-20150209`) | `linux-arm64`, `linux-arm32`, `freebsd-x64`, `freebsd-arm64` | Maven repository layout on Conic R2 / `repo.conicmc.app` and/or Maven Central |
-| **LWJGL 3** (`3.3.3`) | `freebsd-arm64` | Maven repository layout on Conic R2 / `repo.conicmc.app` and/or Maven Central |
+| **LWJGL 2** (`2.9.4-nightly-20150209`) | `linux-arm64`, `linux-arm32`, `freebsd-x64`, `freebsd-arm64` | Maven repository layout on Conic R2 (`https://maven.conicmc.app/`) and/or Maven Central |
+| **LWJGL 3** (`3.3.3`) | `freebsd-arm64` | Maven repository layout on Conic R2 (`https://maven.conicmc.app/`) and/or Maven Central |
 
 > Artifacts are **never** served from GitHub Releases so users in mainland China can download them
 > reliably. Every published JAR ships with `.sha1`, `.sha256`, `.pom`, and an aggregated
@@ -28,5 +28,5 @@ Mojang or Maven Central:
 
 CI uploads the generated `maven/` tree and `natives-index.json` directly to Cloudflare R2
 (`R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, fronted by
-`https://repo.conicmc.app/maven/`) and optionally publishes signed Maven Central bundles when
+`https://maven.conicmc.app/`) and optionally publishes signed Maven Central bundles when
 `MAVEN_CENTRAL_TOKEN` is configured.
