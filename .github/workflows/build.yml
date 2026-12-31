@@ -10,7 +10,7 @@ on:
 
 jobs:
   build-lwjgl2-linux-arm64:
-    runs-on: ubuntu-22.04-arm
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
@@ -27,26 +27,33 @@ jobs:
           path: dist/maven
 
   build-lwjgl2-linux-arm32:
-    runs-on: ubuntu-22.04-arm
-    container:
-      image: arm32v7/ubuntu:22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install build dependencies
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+      - name: Build LWJGL 2 (linux-arm32) in arm32v7 container
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            git ant build-essential openjdk-8-jdk libx11-dev libxext-dev libxcursor-dev \
-            libxrandr-dev libxxf86vm-dev libgl1-mesa-dev libopenal-dev
-      - name: Build LWJGL 2 (linux-arm32)
-        run: sh scripts/build-lwjgl2.sh linux-arm32 dist/maven
+          docker run --rm --platform linux/arm/v7 \
+            -v "$PWD:/work" -w /work \
+            arm32v7/ubuntu:22.04 \
+            sh -eu -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                ca-certificates git ant build-essential openjdk-8-jdk \
+                libx11-dev libxext-dev libxcursor-dev libxrandr-dev \
+                libxxf86vm-dev libgl1-mesa-dev libopenal-dev
+              sh scripts/build-lwjgl2.sh linux-arm32 dist/maven
+            '
       - uses: actions/upload-artifact@v4
         with:
           name: maven-lwjgl2-linux-arm32
           path: dist/maven
 
   build-freebsd-x64:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Build LWJGL 2 on FreeBSD 14.2 x64
@@ -65,7 +72,7 @@ jobs:
           path: dist/maven
 
   build-freebsd-arm64:
-    runs-on: ubuntu-22.04-arm
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
       - name: Build LWJGL 2 & LWJGL 3 on FreeBSD 14.2 arm64
@@ -93,7 +100,7 @@ jobs:
       - build-lwjgl2-linux-arm32
       - build-freebsd-x64
       - build-freebsd-arm64
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -110,19 +117,31 @@ jobs:
             "${{ vars.NATIVES_REPO_BASE_URL || 'https://maven.conicmc.app/' }}" \
             publish/natives-index.json
       - name: Upload to Cloudflare R2 (non-GitHub distribution)
-        if: secrets.R2_ACCESS_KEY_ID != ''
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
         run: |
-          aws s3 sync publish/maven "s3://${{ vars.R2_BUCKET }}/" \
-            --endpoint-url "${{ secrets.R2_ENDPOINT }}"
-          aws s3 cp publish/natives-index.json "s3://${{ vars.R2_BUCKET }}/natives-index.json" \
-            --endpoint-url "${{ secrets.R2_ENDPOINT }}" \
+          if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ] || [ -z "$R2_ENDPOINT" ]; then
+            echo "R2 secrets not configured; skipping upload."
+            exit 0
+          fi
+          aws s3 sync publish/maven "s3://${R2_BUCKET}/" \
+            --endpoint-url "${R2_ENDPOINT}"
+          aws s3 cp publish/natives-index.json "s3://${R2_BUCKET}/natives-index.json" \
+            --endpoint-url "${R2_ENDPOINT}" \
             --content-type "application/json"
       - name: Trigger api-server metadata sync
-        if: secrets.SYNC_TOKEN != ''
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
         run: |
-          curl -fsSL -X POST "https://api.conicmc.app/__sync" \
-            -H "X-Sync-Token: ${{ secrets.SYNC_TOKEN }}"
+          if [ -n "$SYNC_TOKEN" ]; then
+            curl -fsSL -X POST "https://api.conicmc.app/__sync" \
+              -H "User-Agent: ConicApps/0.1.0-alpha.12" \
+              -H "X-Sync-Token: ${SYNC_TOKEN}"
+          else
+            curl -fsSL -X POST "https://api.conicmc.app/__sync" \
+              -H "User-Agent: ConicApps/0.1.0-alpha.12"
+          fi

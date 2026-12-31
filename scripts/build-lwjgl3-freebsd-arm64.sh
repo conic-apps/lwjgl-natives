@@ -21,6 +21,7 @@ MODULES="lwjgl lwjgl-glfw lwjgl-jemalloc lwjgl-openal lwjgl-opengl lwjgl-stb lwj
 }
 
 mkdir -p "$WORK" "$OUT_MAVEN"
+OUT_MAVEN="$(cd "$OUT_MAVEN" && pwd)"
 if [ ! -d "$WORK/src" ]; then
     git clone --depth 1 --branch "$LWJGL3_VERSION" https://github.com/LWJGL/lwjgl3.git "$WORK/src"
 fi

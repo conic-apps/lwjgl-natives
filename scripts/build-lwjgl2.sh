@@ -19,6 +19,7 @@ LWJGL2_REF="lwjgl2.9.3"
 
 WORK="$(pwd)/build/lwjgl2-${TARGET}"
 mkdir -p "$WORK" "$OUT_MAVEN"
+OUT_MAVEN="$(cd "$OUT_MAVEN" && pwd)"
 
 case "$TARGET" in
     linux-arm64)
