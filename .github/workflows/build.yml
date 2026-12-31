@@ -5,7 +5,7 @@ on:
     inputs:
       lwjgl3_version:
         description: "LWJGL 3 version to build for FreeBSD arm64"
-        default: "3.3.3"
+        default: "3.3.6"
         required: false
 
 jobs:
@@ -20,7 +20,10 @@ jobs:
             ant build-essential openjdk-8-jdk libx11-dev libxext-dev libxcursor-dev \
             libxrandr-dev libxxf86vm-dev libgl1-mesa-dev libopenal-dev
       - name: Build LWJGL 2 (linux-arm64)
-        run: sh scripts/build-lwjgl2.sh linux-arm64 dist/maven
+        run: |
+          export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-arm64
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sh scripts/build-lwjgl2.sh linux-arm64 dist/maven
       - uses: actions/upload-artifact@v4
         with:
           name: maven-lwjgl2-linux-arm64
@@ -45,6 +48,8 @@ jobs:
                 ca-certificates git ant build-essential openjdk-8-jdk \
                 libx11-dev libxext-dev libxcursor-dev libxrandr-dev \
                 libxxf86vm-dev libgl1-mesa-dev libopenal-dev
+              export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-armhf
+              export PATH="$JAVA_HOME/bin:$PATH"
               sh scripts/build-lwjgl2.sh linux-arm32 dist/maven
             '
       - uses: actions/upload-artifact@v4
@@ -60,11 +65,12 @@ jobs:
         uses: vmactions/freebsd-vm@v1
         with:
           release: "14.2"
-          arch: x86-64
           mem: 6G
           prepare: |
             pkg install -y git apache-ant openjdk8 libX11 libXext libXcursor libXrandr libXxf86vm mesa-libs openal-soft
           run: |
+            export JAVA_HOME=/usr/local/openjdk8
+            export PATH="$JAVA_HOME/bin:$PATH"
             sh scripts/build-lwjgl2.sh freebsd-x64 dist/maven
       - uses: actions/upload-artifact@v4
         with:
@@ -78,17 +84,20 @@ jobs:
       - name: Build LWJGL 2 & LWJGL 3 on FreeBSD 14.2 arm64
         uses: vmactions/freebsd-vm@v1
         env:
-          LWJGL3_VERSION: ${{ inputs.lwjgl3_version || '3.3.3' }}
+          LWJGL3_VERSION: ${{ inputs.lwjgl3_version || '3.3.6' }}
         with:
           release: "14.2"
           arch: aarch64
+          envs: LWJGL3_VERSION
           mem: 8G
           prepare: |
-            pkg install -y git apache-ant openjdk8 openjdk17 gmake cmake pkgconf \
-              libX11 libXext libXcursor libXrandr libXxf86vm mesa-libs openal-soft glfw freetype2
+            pkg install -y git apache-ant openjdk8 openjdk17 gmake autoconf cmake pkgconf \
+              libffi libX11 libXext libXcursor libXrandr libXxf86vm mesa-libs openal-soft glfw freetype2
           run: |
-            sh scripts/build-lwjgl2.sh freebsd-arm64 dist/maven
-            sh scripts/build-lwjgl3-freebsd-arm64.sh dist/maven
+            JAVA_HOME=/usr/local/openjdk8 PATH="/usr/local/openjdk8/bin:$PATH" \
+              sh scripts/build-lwjgl2.sh freebsd-arm64 dist/maven
+            JAVA_HOME=/usr/local/openjdk17 JAVA8_HOME=/usr/local/openjdk8 PATH="/usr/local/openjdk17/bin:$PATH" \
+              sh scripts/build-lwjgl3-freebsd-arm64.sh dist/maven
       - uses: actions/upload-artifact@v4
         with:
           name: maven-freebsd-arm64

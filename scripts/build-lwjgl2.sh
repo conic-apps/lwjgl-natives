@@ -21,29 +21,34 @@ WORK="$(pwd)/build/lwjgl2-${TARGET}"
 mkdir -p "$WORK" "$OUT_MAVEN"
 OUT_MAVEN="$(cd "$OUT_MAVEN" && pwd)"
 
+ANT_BIT_FLAG=""
 case "$TARGET" in
     linux-arm64)
         CLASSIFIER="natives-linux-arm64"
         LWJGL_SO="liblwjgl64.so"
         OPENAL_SO="libopenal64.so"
+        ANT_BIT_FLAG="-Dbuild.64bit.only=1"
         OPENAL_CANDIDATES="/usr/lib/aarch64-linux-gnu/libopenal.so.1 /usr/lib64/libopenal.so.1 /usr/lib/libopenal.so.1"
         ;;
     linux-arm32)
         CLASSIFIER="natives-linux-arm32"
         LWJGL_SO="liblwjgl.so"
         OPENAL_SO="libopenal.so"
+        ANT_BIT_FLAG="-Dbuild.32bit.only=1"
         OPENAL_CANDIDATES="/usr/lib/arm-linux-gnueabihf/libopenal.so.1 /usr/lib/libopenal.so.1"
         ;;
     freebsd-x64)
         CLASSIFIER="natives-freebsd"
         LWJGL_SO="liblwjgl64.so"
         OPENAL_SO="libopenal64.so"
+        ANT_BIT_FLAG="-Dbuild.64bit.only=1"
         OPENAL_CANDIDATES="/usr/local/lib/libopenal.so.1 /usr/local/lib/libopenal.so"
         ;;
     freebsd-arm64)
         CLASSIFIER="natives-freebsd-arm64"
         LWJGL_SO="liblwjgl64.so"
         OPENAL_SO="libopenal64.so"
+        ANT_BIT_FLAG="-Dbuild.64bit.only=1"
         OPENAL_CANDIDATES="/usr/local/lib/libopenal.so.1 /usr/local/lib/libopenal.so"
         ;;
     *)
@@ -57,13 +62,37 @@ if [ ! -d "$WORK/src" ]; then
 fi
 
 cd "$WORK/src"
-ant generate-all compile compile_native
+
+# Patch LWJGL 2 Ant build scripts for ARM JDK library paths and modern linkers.
+case "$TARGET" in
+    linux-arm64)
+        sed -i.bak 's|lib/amd64|lib/aarch64|g' platform_build/linux_ant/build.xml
+        ;;
+    linux-arm32)
+        sed -i.bak 's|lib/i386|lib/arm|g' platform_build/linux_ant/build.xml
+        ;;
+    freebsd-x64)
+        sed -i.bak \
+            -e 's|-L/usr/X11R6/lib ||g' \
+            -e 's|-Wl,-static,-lXxf86vm,-call_shared|-lXxf86vm|g' \
+            platform_build/bsd_ant/build.xml
+        ;;
+    freebsd-arm64)
+        sed -i.bak \
+            -e 's|-L/usr/X11R6/lib ||g' \
+            -e 's|-Wl,-static,-lXxf86vm,-call_shared|-lXxf86vm|g' \
+            -e 's|lib/amd64|lib/aarch64|g' \
+            platform_build/bsd_ant/build.xml
+        ;;
+esac
+
+ant "$ANT_BIT_FLAG" jars compile_native
 
 STAGE="$WORK/jar-stage"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 
-BUILT_SO="$(find libs -name 'liblwjgl*.so' | head -n 1)"
+BUILT_SO="$(find libs bin -name 'liblwjgl*.so' 2>/dev/null | head -n 1)"
 [ -n "$BUILT_SO" ] || { printf 'error: liblwjgl*.so not found after ant build\n' >&2; exit 1; }
 # Stock Mojang LWJGL 2.9.4 looks for `liblwjgl.so` (without the `64` suffix) on
 # aarch64/arm64, while patched builds and x86_64 look for `liblwjgl64.so`.
