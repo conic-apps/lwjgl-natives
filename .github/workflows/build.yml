@@ -1,0 +1,128 @@
+name: Build and Publish LWJGL Natives
+
+on:
+  workflow_dispatch:
+    inputs:
+      lwjgl3_version:
+        description: "LWJGL 3 version to build for FreeBSD arm64"
+        default: "3.3.3"
+        required: false
+
+jobs:
+  build-lwjgl2-linux-arm64:
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ant build-essential openjdk-8-jdk libx11-dev libxext-dev libxcursor-dev \
+            libxrandr-dev libxxf86vm-dev libgl1-mesa-dev libopenal-dev
+      - name: Build LWJGL 2 (linux-arm64)
+        run: sh scripts/build-lwjgl2.sh linux-arm64 dist/maven
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maven-lwjgl2-linux-arm64
+          path: dist/maven
+
+  build-lwjgl2-linux-arm32:
+    runs-on: ubuntu-22.04-arm
+    container:
+      image: arm32v7/ubuntu:22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git ant build-essential openjdk-8-jdk libx11-dev libxext-dev libxcursor-dev \
+            libxrandr-dev libxxf86vm-dev libgl1-mesa-dev libopenal-dev
+      - name: Build LWJGL 2 (linux-arm32)
+        run: sh scripts/build-lwjgl2.sh linux-arm32 dist/maven
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maven-lwjgl2-linux-arm32
+          path: dist/maven
+
+  build-freebsd-x64:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build LWJGL 2 on FreeBSD 14.2 x64
+        uses: vmactions/freebsd-vm@v1
+        with:
+          release: "14.2"
+          arch: x86-64
+          mem: 6G
+          prepare: |
+            pkg install -y git apache-ant openjdk8 libX11 libXext libXcursor libXrandr libXxf86vm mesa-libs openal-soft
+          run: |
+            sh scripts/build-lwjgl2.sh freebsd-x64 dist/maven
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maven-freebsd-x64
+          path: dist/maven
+
+  build-freebsd-arm64:
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build LWJGL 2 & LWJGL 3 on FreeBSD 14.2 arm64
+        uses: vmactions/freebsd-vm@v1
+        env:
+          LWJGL3_VERSION: ${{ inputs.lwjgl3_version || '3.3.3' }}
+        with:
+          release: "14.2"
+          arch: aarch64
+          mem: 8G
+          prepare: |
+            pkg install -y git apache-ant openjdk8 openjdk17 gmake cmake pkgconf \
+              libX11 libXext libXcursor libXrandr libXxf86vm mesa-libs openal-soft glfw freetype2
+          run: |
+            sh scripts/build-lwjgl2.sh freebsd-arm64 dist/maven
+            sh scripts/build-lwjgl3-freebsd-arm64.sh dist/maven
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maven-freebsd-arm64
+          path: dist/maven
+
+  publish-r2:
+    needs:
+      - build-lwjgl2-linux-arm64
+      - build-lwjgl2-linux-arm32
+      - build-freebsd-x64
+      - build-freebsd-arm64
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Merge Maven tree and generate natives-index.json
+        run: |
+          mkdir -p publish/maven
+          for dir in artifacts/maven-*; do
+            cp -a "$dir"/. publish/maven/
+          done
+          python3 scripts/generate-index.py \
+            publish/maven \
+            "${{ vars.NATIVES_REPO_BASE_URL || 'https://repo.conicmc.app/maven/' }}" \
+            publish/natives-index.json
+      - name: Upload to Cloudflare R2 (non-GitHub distribution)
+        if: secrets.R2_ACCESS_KEY_ID != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          aws s3 sync publish/maven "s3://${{ vars.R2_BUCKET }}/maven" \
+            --endpoint-url "${{ secrets.R2_ENDPOINT }}"
+          aws s3 cp publish/natives-index.json "s3://${{ vars.R2_BUCKET }}/natives-index.json" \
+            --endpoint-url "${{ secrets.R2_ENDPOINT }}" \
+            --content-type "application/json"
+      - name: Trigger api-server metadata sync
+        if: secrets.SYNC_TOKEN != ''
+        run: |
+          curl -fsSL -X POST "https://api.conicmc.app/__sync" \
+            -H "X-Sync-Token: ${{ secrets.SYNC_TOKEN }}"
