@@ -42,7 +42,7 @@ if [ ! -f "$JEMALLOC_SO" ]; then
     (
         cd "$WORK/jemalloc"
         autoconf
-        ./configure --with-jemalloc-prefix=je_ --disable-stats --disable-prof --disable-doc
+        ./configure --with-jemalloc-prefix=je_ --disable-initial-exec-tls --disable-stats --disable-prof --disable-doc
         gmake -j"$NCPU" build_lib_shared
         cp lib/libjemalloc.so.2 "$JEMALLOC_SO"
         strip "$JEMALLOC_SO"
